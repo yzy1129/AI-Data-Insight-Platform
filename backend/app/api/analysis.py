@@ -1,5 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
+from typing import Optional, List
+from pydantic import BaseModel, field_validator
 from ..database import get_db
 from ..models.user import User
 from ..models.dataset import Dataset
@@ -80,3 +82,46 @@ def get_columns(
         "numeric": numeric_cols,
         "categorical": categorical_cols,
     }
+
+
+class CorrelationRequest(BaseModel):
+    dataset_id: int
+    method: str = "pearson"
+    columns: Optional[List[str]] = None
+
+    @field_validator("method")
+    @classmethod
+    def validate_method(cls, v: str) -> str:
+        if v not in ("pearson", "spearman", "kendall"):
+            raise ValueError("method must be one of: pearson, spearman, kendall")
+        return v
+
+
+@router.post("/correlation")
+def get_correlation(
+    req: CorrelationRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    dataset = db.query(Dataset).filter(Dataset.id == req.dataset_id, Dataset.owner_id == current_user.id).first()
+    if not dataset:
+        raise HTTPException(status_code=404, detail="数据集不存在")
+
+    df = svc.load_dataset(dataset.file_path, dataset.file_type)
+    result = svc.correlation_matrix(df, method=req.method, columns=req.columns)
+    return result
+
+
+@router.get("/datasets/{dataset_id}/quality")
+def get_data_quality(
+    dataset_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    dataset = db.query(Dataset).filter(Dataset.id == dataset_id, Dataset.owner_id == current_user.id).first()
+    if not dataset:
+        raise HTTPException(status_code=404, detail="数据集不存在")
+
+    df = svc.load_dataset(dataset.file_path, dataset.file_type)
+    result = svc.data_quality_score(df)
+    return result

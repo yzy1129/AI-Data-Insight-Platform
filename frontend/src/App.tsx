@@ -16,6 +16,7 @@ import SavedCharts from './pages/SavedCharts';
 import PivotTable from './pages/PivotTable';
 import Schedule from './pages/Schedule';
 import Profile from './pages/Profile';
+import CorrelationAnalysis from './pages/CorrelationAnalysis';
 import Admin from './pages/Admin';
 import { useAuthStore } from './stores/authStore';
 import { useThemeStore } from './stores/themeStore';
@@ -103,8 +104,10 @@ const App: React.FC = () => {
             <Route path="compare" element={<DataCompare />} />
             <Route path="saved-charts" element={<SavedCharts />} />
             <Route path="pivot" element={<PivotTable />} />
+            <Route path="correlation" element={<CorrelationAnalysis />} />
             <Route path="schedule" element={<Schedule />} />
             <Route path="profile" element={<Profile />} />
+            <Route path="admin" element={<Admin />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

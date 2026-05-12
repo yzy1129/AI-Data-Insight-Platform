@@ -194,6 +194,83 @@ class AnalysisService:
         return {"labels": labels, "values": hist.tolist()}
 
     @staticmethod
+    def correlation_matrix(df: pd.DataFrame, method: str = "pearson", columns: Optional[List[str]] = None) -> Dict[str, Any]:
+        numeric_df = df.select_dtypes(include=[np.number])
+        if columns:
+            valid_cols = [c for c in columns if c in numeric_df.columns]
+            if valid_cols:
+                numeric_df = numeric_df[valid_cols]
+        if numeric_df.shape[1] < 2:
+            return {"error": "至少需要2个数值列才能计算相关性", "columns": [], "matrix": []}
+        corr = numeric_df.corr(method=method)
+        labels = corr.columns.tolist()
+        matrix = corr.values.tolist()
+        pairs = []
+        for i in range(len(labels)):
+            for j in range(i + 1, len(labels)):
+                val = float(corr.iloc[i, j])
+                pairs.append({"col1": labels[i], "col2": labels[j], "correlation": round(val, 4)})
+        pairs.sort(key=lambda x: abs(x["correlation"]), reverse=True)
+        return {
+            "columns": labels,
+            "matrix": [[round(float(v), 4) for v in row] for row in matrix],
+            "method": method,
+            "top_pairs": pairs[:20],
+        }
+
+    @staticmethod
+    def data_quality_score(df: pd.DataFrame) -> Dict[str, Any]:
+        total_cells = df.shape[0] * df.shape[1]
+        if total_cells == 0:
+            return {"score": 0, "completeness": 0, "uniqueness": 0, "consistency": 0, "details": {}}
+
+        missing_cells = int(df.isnull().sum().sum())
+        completeness = round((1 - missing_cells / total_cells) * 100, 1)
+
+        duplicate_rows = int(df.duplicated().sum())
+        uniqueness = round((1 - duplicate_rows / df.shape[0]) * 100, 1) if df.shape[0] > 0 else 100
+
+        numeric_cols = df.select_dtypes(include=[np.number]).columns
+        outlier_total = 0
+        numeric_count = len(numeric_cols)
+        outlier_details = {}
+        for col in numeric_cols:
+            col_data = df[col].dropna()
+            if len(col_data) < 10:
+                continue
+            q1 = col_data.quantile(0.25)
+            q3 = col_data.quantile(0.75)
+            iqr = q3 - q1
+            outliers = int(((col_data < q1 - 1.5 * iqr) | (col_data > q3 + 1.5 * iqr)).sum())
+            outlier_total += outliers
+            if outliers > 0:
+                outlier_details[col] = {"count": outliers, "percentage": round(outliers / len(col_data) * 100, 2)}
+        max_outlier_cells = numeric_count * df.shape[0] if numeric_count > 0 else 1
+        consistency = round((1 - outlier_total / max_outlier_cells) * 100, 1)
+
+        score = round(completeness * 0.4 + uniqueness * 0.3 + consistency * 0.3, 1)
+
+        missing_details = {}
+        for col in df.columns:
+            mc = int(df[col].isnull().sum())
+            if mc > 0:
+                missing_details[col] = {"count": mc, "percentage": round(mc / df.shape[0] * 100, 2)}
+
+        return {
+            "score": score,
+            "completeness": completeness,
+            "uniqueness": uniqueness,
+            "consistency": consistency,
+            "total_rows": df.shape[0],
+            "total_columns": df.shape[1],
+            "missing_cells": missing_cells,
+            "duplicate_rows": duplicate_rows,
+            "outlier_cells": outlier_total,
+            "missing_details": missing_details,
+            "outlier_details": outlier_details,
+        }
+
+    @staticmethod
     def detect_anomalies(df: pd.DataFrame) -> List[Dict[str, Any]]:
         anomalies = []
         numeric_cols = df.select_dtypes(include=[np.number]).columns

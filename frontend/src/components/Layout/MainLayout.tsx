@@ -18,6 +18,7 @@ import {
   ClockCircleOutlined,
   SunOutlined,
   MoonOutlined,
+  SettingOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
@@ -40,12 +41,17 @@ const MainLayout: React.FC = () => {
     { key: '/cleaning', icon: <ScissorOutlined />, label: '数据清洗' },
     { key: '/analysis', icon: <BarChartOutlined />, label: '可视化分析' },
     { key: '/pivot', icon: <TableOutlined />, label: '透视分析' },
+    { key: '/correlation', icon: <SwapOutlined />, label: '相关性分析' },
     { key: '/ml', icon: <ExperimentOutlined />, label: '机器学习' },
     { key: '/compare', icon: <SwapOutlined />, label: '数据对比' },
     { key: '/ai-report', icon: <RobotOutlined />, label: 'AI 分析报告' },
     { key: '/reports', icon: <FileTextOutlined />, label: '历史报告' },
     { key: '/saved-charts', icon: <StarOutlined />, label: '图表收藏' },
     { key: '/schedule', icon: <ClockCircleOutlined />, label: '定时任务' },
+    ...(user?.is_admin ? [
+      { type: 'divider' as const },
+      { key: '/admin', icon: <SettingOutlined />, label: '管理后台' },
+    ] : []),
   ];
 
   const userMenuItems = [

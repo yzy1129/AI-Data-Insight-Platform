@@ -138,3 +138,24 @@ export interface CompareResult {
     mean_diff_pct: number;
   }>;
 }
+
+export interface CorrelationResult {
+  columns: string[];
+  matrix: number[][];
+  method: string;
+  top_pairs: Array<{ col1: string; col2: string; correlation: number }>;
+}
+
+export interface DataQualityResult {
+  score: number;
+  completeness: number;
+  uniqueness: number;
+  consistency: number;
+  total_rows: number;
+  total_columns: number;
+  missing_cells: number;
+  duplicate_rows: number;
+  outlier_cells: number;
+  missing_details: Record<string, { count: number; percentage: number }>;
+  outlier_details: Record<string, { count: number; percentage: number }>;
+}

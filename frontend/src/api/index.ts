@@ -181,6 +181,9 @@ export const analysisAPI = {
   }) => api.post('/analysis/chart', data),
   getAutoCharts: (id: number) => api.get(`/analysis/datasets/${id}/auto-charts`),
   getColumns: (id: number) => api.get(`/analysis/datasets/${id}/columns`),
+  getCorrelation: (data: { dataset_id: number; method?: string; columns?: string[] }) =>
+    api.post('/analysis/correlation', data),
+  getDataQuality: (id: number) => api.get(`/analysis/datasets/${id}/quality`),
 };
 
 export const aiAPI = {
