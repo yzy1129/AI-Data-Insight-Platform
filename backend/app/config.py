@@ -1,9 +1,14 @@
 from pydantic_settings import BaseSettings
 from functools import lru_cache
+import os
 
 
 class Settings(BaseSettings):
-    DATABASE_URL: str = "mysql+pymysql://root:123456@localhost:3306/ai-data-insight-platform"
+    DB_HOST: str = "localhost"
+    DB_PORT: int = 3306
+    DB_USER: str = "root"
+    DB_PASSWORD: str = "123456"
+    DB_NAME: str = "ai-data-insight-platform"
     SECRET_KEY: str = "ai-data-insight-platform-secret-key-2024"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
@@ -12,9 +17,14 @@ class Settings(BaseSettings):
     DOUBAO_MODEL: str = "doubao-1.5-pro-32k-250115"
     UPLOAD_DIR: str = "uploads"
 
+    @property
+    def DATABASE_URL(self) -> str:
+        return f"mysql+pymysql://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
+        extra = "ignore"
 
 
 @lru_cache()
