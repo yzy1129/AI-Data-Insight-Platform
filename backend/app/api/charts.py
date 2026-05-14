@@ -48,22 +48,29 @@ def save_chart(
 
 @router.get("")
 def list_charts(
+    limit: int = 50,
+    offset: int = 0,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    charts = db.query(SavedChart).filter(SavedChart.owner_id == current_user.id).order_by(SavedChart.created_at.desc()).all()
-    return [
-        {
-            "id": c.id,
-            "title": c.title,
-            "chart_type": c.chart_type,
-            "chart_config": c.chart_config,
-            "dataset_id": c.dataset_id,
-            "is_favorite": c.is_favorite,
-            "created_at": str(c.created_at),
-        }
-        for c in charts
-    ]
+    from sqlalchemy import func as sql_func
+    total = db.query(sql_func.count(SavedChart.id)).filter(SavedChart.owner_id == current_user.id).scalar()
+    charts = db.query(SavedChart).filter(SavedChart.owner_id == current_user.id).order_by(SavedChart.created_at.desc()).offset(offset).limit(limit).all()
+    return {
+        "total": total,
+        "charts": [
+            {
+                "id": c.id,
+                "title": c.title,
+                "chart_type": c.chart_type,
+                "chart_config": c.chart_config,
+                "dataset_id": c.dataset_id,
+                "is_favorite": c.is_favorite,
+                "created_at": str(c.created_at),
+            }
+            for c in charts
+        ],
+    }
 
 
 @router.put("/{chart_id}/favorite")

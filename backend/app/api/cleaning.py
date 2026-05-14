@@ -9,6 +9,7 @@ from ..schemas.dataset import DatasetResponse
 from ..utils.security import get_current_user
 from ..services.data_cleaning_service import DataCleaningService
 from ..services.analysis_service import AnalysisService
+from ..utils.common import compute_basic_stats
 import pandas as pd
 
 router = APIRouter(prefix="/cleaning", tags=["数据清洗"])
@@ -87,7 +88,7 @@ def fill_missing(
 
     dataset.row_count = row_count
     dataset.column_count = col_count
-    dataset.stats = _compute_basic_stats(df)
+    dataset.stats = compute_basic_stats(df)
     db.commit()
 
     return {"message": f"缺失值已使用 {req.strategy} 策略填充", "row_count": row_count}
@@ -109,7 +110,7 @@ def remove_duplicates(
 
     dataset.row_count = row_count
     dataset.column_count = col_count
-    dataset.stats = _compute_basic_stats(df)
+    dataset.stats = compute_basic_stats(df)
     db.commit()
 
     return {"message": f"已移除 {removed} 行重复数据", "removed": removed, "row_count": row_count}
@@ -153,7 +154,7 @@ def remove_outliers(
 
     dataset.row_count = row_count
     dataset.column_count = col_count
-    dataset.stats = _compute_basic_stats(df)
+    dataset.stats = compute_basic_stats(df)
     db.commit()
 
     return {"message": f"已移除 {removed} 行异常值", "removed": removed, "row_count": row_count}
@@ -198,7 +199,7 @@ def drop_columns(
     dataset.row_count = row_count
     dataset.column_count = col_count
     dataset.column_info = [{"name": col, "dtype": str(df[col].dtype)} for col in df.columns]
-    dataset.stats = _compute_basic_stats(df)
+    dataset.stats = compute_basic_stats(df)
     db.commit()
 
     return {"message": f"已删除 {len(req.columns)} 列", "row_count": row_count, "column_count": col_count}
@@ -221,26 +222,7 @@ def filter_rows(
 
     dataset.row_count = row_count
     dataset.column_count = col_count
-    dataset.stats = _compute_basic_stats(df)
+    dataset.stats = compute_basic_stats(df)
     db.commit()
 
     return {"message": f"已过滤，从 {before} 行减少到 {row_count} 行", "before": before, "after": row_count}
-
-
-def _compute_basic_stats(df: pd.DataFrame) -> dict:
-    stats = {
-        "total_rows": len(df),
-        "total_columns": len(df.columns),
-        "numeric_columns": [],
-        "categorical_columns": [],
-        "missing_values": {},
-    }
-    for col in df.columns:
-        missing = int(df[col].isnull().sum())
-        if missing > 0:
-            stats["missing_values"][col] = missing
-        if pd.api.types.is_numeric_dtype(df[col]):
-            stats["numeric_columns"].append(col)
-        else:
-            stats["categorical_columns"].append(col)
-    return stats

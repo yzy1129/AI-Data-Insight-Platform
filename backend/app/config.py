@@ -9,8 +9,9 @@ class Settings(BaseSettings):
     DB_USER: str = "root"
     DB_PASSWORD: str = "123456"
     DB_NAME: str = "ai-data-insight-platform"
-    SECRET_KEY: str = "ai-data-insight-platform-secret-key-2024"
+    SECRET_KEY: str = ""
     ALGORITHM: str = "HS256"
+    CORS_ORIGINS: str = "http://localhost:3000,http://localhost:3001"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
     DOUBAO_API_KEY: str = ""
     DOUBAO_API_URL: str = "https://ark.cn-beijing.volces.com/api/v3/chat/completions"

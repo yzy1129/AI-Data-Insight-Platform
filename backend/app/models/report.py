@@ -15,6 +15,7 @@ class Report(Base):
     dataset_id = Column(Integer, ForeignKey("datasets.id"))
     owner_id = Column(Integer, ForeignKey("users.id"))
     status = Column(String(20), default="generating")
+    share_token = Column(String(64), unique=True, nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

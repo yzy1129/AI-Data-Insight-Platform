@@ -74,20 +74,21 @@ def create_report_share(
     if not report:
         raise HTTPException(status_code=404, detail="报告不存在")
 
-    return {
-        "report_id": report.id,
-        "message": "报告可通过 /api/sharing/shared/report/{id} 访问",
-    }
+    if not report.share_token:
+        report.share_token = uuid.uuid4().hex
+        db.commit()
+
+    return {"share_token": report.share_token, "share_url": f"/shared/report/{report.share_token}"}
 
 
-@router.get("/shared/report/{report_id}")
+@router.get("/shared/report/{token}")
 def get_shared_report(
-    report_id: int,
+    token: str,
     db: Session = Depends(get_db),
 ):
-    report = db.query(Report).filter(Report.id == report_id).first()
+    report = db.query(Report).filter(Report.share_token == token).first()
     if not report:
-        raise HTTPException(status_code=404, detail="报告不存在")
+        raise HTTPException(status_code=404, detail="分享链接无效或已过期")
 
     return {
         "id": report.id,

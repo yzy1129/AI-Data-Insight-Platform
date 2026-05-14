@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Card, Select, Button, Typography, App, Row, Col, Statistic,
-  Empty, Spin, Table, Tag, Space, Divider,
+  Empty, Spin, Table, Tag,
 } from 'antd';
 import { SwapOutlined, ColumnWidthOutlined } from '@ant-design/icons';
 import { useDataStore } from '../../stores/dataStore';

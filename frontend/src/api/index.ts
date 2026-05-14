@@ -29,7 +29,7 @@ export default api;
 
 export interface StreamCallbacks {
   onChunk: (content: string) => void;
-  onDone: (data: any) => void;
+  onDone: (data: Record<string, unknown>) => void;
   onError: (err: Error) => void;
 }
 
@@ -37,17 +37,18 @@ function getToken(): string {
   return localStorage.getItem('token') || '';
 }
 
-export async function streamReport(
-  data: { dataset_id: number; title?: string; report_type?: string; question?: string },
+async function streamRequest(
+  url: string,
+  body: Record<string, unknown>,
   callbacks: StreamCallbacks,
 ): Promise<void> {
-  const response = await fetch('/api/ai/reports/stream', {
+  const response = await fetch(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${getToken()}`,
     },
-    body: JSON.stringify(data),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
@@ -56,7 +57,12 @@ export async function streamReport(
     return;
   }
 
-  const reader = response.body!.getReader();
+  const reader = response.body?.getReader();
+  if (!reader) {
+    callbacks.onError(new Error('无法读取响应流'));
+    return;
+  }
+
   const decoder = new TextDecoder();
   let buffer = '';
 
@@ -78,61 +84,26 @@ export async function streamReport(
           } else if (payload.type === 'done') {
             callbacks.onDone(payload);
           }
-        } catch {}
+        } catch { /* skip malformed SSE lines */ }
       }
     }
-  } catch (err: any) {
-    callbacks.onError(err);
+  } catch (err: unknown) {
+    callbacks.onError(err instanceof Error ? err : new Error(String(err)));
   }
+}
+
+export async function streamReport(
+  data: { dataset_id: number; title?: string; report_type?: string; question?: string },
+  callbacks: StreamCallbacks,
+): Promise<void> {
+  return streamRequest('/api/ai/reports/stream', data, callbacks);
 }
 
 export async function streamChat(
   data: { dataset_id: number; message: string; history?: Array<{ role: string; content: string }> },
   callbacks: StreamCallbacks,
 ): Promise<void> {
-  const response = await fetch('/api/ai/chat/stream', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${getToken()}`,
-    },
-    body: JSON.stringify(data),
-  });
-
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({ detail: '请求失败' }));
-    callbacks.onError(new Error(err.detail || '请求失败'));
-    return;
-  }
-
-  const reader = response.body!.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue;
-        try {
-          const payload = JSON.parse(line.slice(6));
-          if (payload.type === 'chunk') {
-            callbacks.onChunk(payload.content);
-          } else if (payload.type === 'done') {
-            callbacks.onDone(payload);
-          }
-        } catch {}
-      }
-    }
-  } catch (err: any) {
-    callbacks.onError(err);
-  }
+  return streamRequest('/api/ai/chat/stream', data, callbacks);
 }
 
 export const authAPI = {

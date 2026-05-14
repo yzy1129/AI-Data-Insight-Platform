@@ -433,7 +433,7 @@ const Dashboard: React.FC = () => {
           >
             {reports.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {reports.slice(0, 5).map((report, i) => (
+                {reports.slice(0, 5).map((report) => (
                   <div
                     key={report.id}
                     onClick={() => navigate(`/ai-report?id=${report.id}`)}

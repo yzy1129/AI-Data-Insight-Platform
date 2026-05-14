@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useMemo } from 'react';
 import * as echarts from 'echarts';
 import { useThemeStore } from '../../stores/themeStore';
 
@@ -28,16 +28,20 @@ const EChart: React.FC<EChartProps> = ({ option, style, theme: themeProp }) => {
     };
   }, [theme]);
 
+  const stableOption = useMemo(() => option, [JSON.stringify(option)]);
+
   useEffect(() => {
     if (chartInstance.current) {
-      chartInstance.current.setOption(option, true);
+      chartInstance.current.setOption(stableOption, true);
     }
-  }, [option]);
+  }, [stableOption]);
 
   return (
     <div
       ref={chartRef}
       style={{ width: '100%', height: 400, ...style }}
+      role="img"
+      aria-label="数据图表"
     />
   );
 };

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Card, Select, Button, Input, Typography, App, Space, Table, Tag,
-  Form, Popconfirm, Switch, Empty, Spin,
+  Form, Popconfirm, Switch, Empty,
 } from 'antd';
 import {
   PlusOutlined, PlayCircleOutlined, DeleteOutlined, ClockCircleOutlined,

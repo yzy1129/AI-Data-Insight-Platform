@@ -10,6 +10,7 @@ from ..models.audit_log import AuditLog
 from ..schemas.user import UserResponse
 from ..utils.security import get_current_user, verify_password, get_password_hash
 from ..config import get_settings
+from ..utils.common import log_action
 
 router = APIRouter(prefix="/profile", tags=["个人中心"])
 settings = get_settings()
@@ -26,15 +27,6 @@ class UpdateEmailRequest(BaseModel):
 class UpdatePasswordRequest(BaseModel):
     old_password: str
     new_password: str
-
-
-def _log_action(db: Session, user_id: int, action: str, resource_type: str = None, resource_id: int = None, detail: str = None, ip: str = None):
-    log = AuditLog(
-        user_id=user_id, action=action, resource_type=resource_type,
-        resource_id=resource_id, detail=detail, ip_address=ip,
-    )
-    db.add(log)
-    db.commit()
 
 
 @router.get("/me", response_model=UserResponse)
@@ -77,7 +69,7 @@ async def upload_avatar(
     db.commit()
     db.refresh(current_user)
 
-    _log_action(db, current_user.id, "update_avatar", "user", current_user.id, "更新头像", request.client.host if request and request.client else None)
+    log_action(db, current_user.id, "update_avatar", "user", current_user.id, "更新头像", request.client.host if request and request.client else None)
 
     return {"avatar": avatar_url, "message": "头像更新成功"}
 
@@ -99,7 +91,7 @@ def update_email(
     current_user.email = req.new_email
     db.commit()
 
-    _log_action(db, current_user.id, "update_email", "user", current_user.id, f"更新邮箱为: {req.new_email}", request.client.host if request and request.client else None)
+    log_action(db, current_user.id, "update_email", "user", current_user.id, f"更新邮箱为: {req.new_email}", request.client.host if request and request.client else None)
 
     return {"message": "邮箱更新成功"}
 
@@ -117,6 +109,6 @@ def update_password(
     current_user.hashed_password = get_password_hash(req.new_password)
     db.commit()
 
-    _log_action(db, current_user.id, "update_password", "user", current_user.id, "修改密码", request.client.host if request and request.client else None)
+    log_action(db, current_user.id, "update_password", "user", current_user.id, "修改密码", request.client.host if request and request.client else None)
 
     return {"message": "密码修改成功"}

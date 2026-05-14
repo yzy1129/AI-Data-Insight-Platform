@@ -57,10 +57,11 @@ const CorrelationAnalysis: React.FC = () => {
     }
   }, [selectedId, selectedCols, method]);
 
-  const buildHeatmapOption = () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const buildHeatmapOption = (): Record<string, any> => {
     if (!result) return {};
     const { columns: labels, matrix } = result;
-    const heatData: any[] = [];
+    const heatData: [number, number, number][] = [];
     for (let i = 0; i < matrix.length; i++) {
       for (let j = 0; j < matrix[i].length; j++) {
         heatData.push([j, i, matrix[i][j]]);
@@ -70,8 +71,11 @@ const CorrelationAnalysis: React.FC = () => {
     return {
       backgroundColor: 'transparent',
       tooltip: {
-        formatter: (params: any) =>
-          `${labels[params.value[1]]} × ${labels[params.value[0]]}<br/>相关系数: ${params.value[2]}`,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        formatter: (params: any) => {
+          const vals = params.value as number[];
+          return `${labels[vals[1]]} × ${labels[vals[0]]}<br/>相关系数: ${vals[2]}`;
+        },
         backgroundColor: isDark ? '#1C1A1E' : '#ffffff',
         borderColor: isDark ? '#2A2830' : '#e8e8e8',
         textStyle: { color: isDark ? '#E8E2DC' : '#1a1a1a', fontFamily: "'Outfit', sans-serif" },
@@ -108,7 +112,8 @@ const CorrelationAnalysis: React.FC = () => {
           show: labels.length <= 12,
           fontSize: 10,
           color: isDark ? '#F5F0EB' : '#333',
-          formatter: (p: any) => p.value[2].toFixed(2),
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          formatter: (p: any) => (p.value as number[])[2].toFixed(2),
         },
         emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0,0,0,0.5)' } },
       }],

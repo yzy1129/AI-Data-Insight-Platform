@@ -55,13 +55,17 @@ async def create_report(
     return ReportResponse.model_validate(report)
 
 
-@router.get("/reports", response_model=list[ReportResponse])
+@router.get("/reports")
 def list_reports(
+    limit: int = 50,
+    offset: int = 0,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    reports = db.query(Report).filter(Report.owner_id == current_user.id).order_by(Report.created_at.desc()).all()
-    return [ReportResponse.model_validate(r) for r in reports]
+    from sqlalchemy import func as sql_func
+    total = db.query(sql_func.count(Report.id)).filter(Report.owner_id == current_user.id).scalar()
+    reports = db.query(Report).filter(Report.owner_id == current_user.id).order_by(Report.created_at.desc()).offset(offset).limit(limit).all()
+    return {"total": total, "reports": [ReportResponse.model_validate(r) for r in reports]}
 
 
 @router.get("/reports/{report_id}", response_model=ReportResponse)

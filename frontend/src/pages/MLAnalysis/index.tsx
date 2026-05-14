@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   Card, Select, Button, Tabs, Typography, App, Space, Row, Col,
-  Statistic, Slider, Empty, Spin, Table, Tag,
+  Statistic, Slider, Empty, Spin, Table,
 } from 'antd';
 import {
   ExperimentOutlined, DotChartOutlined, LineChartOutlined,
@@ -466,7 +466,6 @@ const MLAnalysis: React.FC = () => {
 
   const allColumns = mlColumns?.all || [];
   const numericColumns = mlColumns?.numeric || [];
-  const categoricalColumns = mlColumns?.categorical || [];
 
   const classificationReportColumns = [
     {

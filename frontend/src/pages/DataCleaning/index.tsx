@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   Card, Select, Button, Tabs, Typography, App, Space, Row, Col,
-  Statistic, Slider, Input, Form, Empty, Spin, Tag, Table, Divider,
+  Statistic, Slider, Input, Empty, Spin, Tag, Table,
 } from 'antd';
 import {
   ClearOutlined, DeleteOutlined, SwapOutlined,

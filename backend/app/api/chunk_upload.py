@@ -14,6 +14,7 @@ from ..models.audit_log import AuditLog
 from ..schemas.dataset import DatasetResponse
 from ..utils.security import get_current_user
 from ..config import get_settings
+from ..utils.common import log_action, compute_basic_stats
 
 router = APIRouter(prefix="/upload", tags=["分片上传"])
 settings = get_settings()
@@ -47,14 +48,6 @@ class MergeRequest(BaseModel):
 
 def _get_chunk_dir(upload_id: str, user_id: int) -> str:
     return os.path.join(settings.UPLOAD_DIR, "chunks", str(user_id), upload_id)
-
-
-def _log_action(db: Session, user_id: int, action: str, resource_type: str = None, resource_id: int = None, detail: str = None, ip: str = None):
-    log = AuditLog(
-        user_id=user_id, action=action, resource_type=resource_type,
-        resource_id=resource_id, detail=detail, ip_address=ip,
-    )
-    db.add(log)
 
 
 @router.post("/init", response_model=UploadInitResponse)
@@ -180,7 +173,7 @@ async def merge_chunks(
         column_count=len(df.columns),
         owner_id=current_user.id,
         status="ready",
-        stats=_compute_basic_stats(df),
+        stats=compute_basic_stats(df),
         column_info=[{"name": col, "dtype": str(df[col].dtype)} for col in df.columns],
     )
     db.add(dataset)
@@ -206,28 +199,9 @@ async def merge_chunks(
             col_obj.max_val = str(col_data.max()) if not col_data.empty else None
         db.add(col_obj)
 
-    _log_action(db, current_user.id, "upload_dataset", "dataset", dataset.id, f"分片上传数据集: {dataset.name}", request.client.host if request and request.client else None)
+    log_action(db, current_user.id, "upload_dataset", "dataset", dataset.id, f"分片上传数据集: {dataset.name}", request.client.host if request and request.client else None)
     db.commit()
     db.refresh(dataset)
 
     shutil.rmtree(chunk_dir, ignore_errors=True)
     return DatasetResponse.model_validate(dataset)
-
-
-def _compute_basic_stats(df: pd.DataFrame) -> dict:
-    stats = {
-        "total_rows": len(df),
-        "total_columns": len(df.columns),
-        "numeric_columns": [],
-        "categorical_columns": [],
-        "missing_values": {},
-    }
-    for col in df.columns:
-        missing = int(df[col].isnull().sum())
-        if missing > 0:
-            stats["missing_values"][col] = missing
-        if pd.api.types.is_numeric_dtype(df[col]):
-            stats["numeric_columns"].append(col)
-        else:
-            stats["categorical_columns"].append(col)
-    return stats

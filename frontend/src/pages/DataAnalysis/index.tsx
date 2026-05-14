@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useDataStore } from '../../stores/dataStore';
 import { analysisAPI, chartsAPI } from '../../api';
 import EChart, { buildChartOption } from '../../components/Charts/EChart';
-import type { Dataset, StatsData, ColumnInfo } from '../../types';
+import type { StatsData, ColumnInfo } from '../../types';
 
 const { Text } = Typography;
 

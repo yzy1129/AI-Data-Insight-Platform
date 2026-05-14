@@ -8,6 +8,7 @@ from ..models.user import User
 from ..models.audit_log import AuditLog
 from ..schemas.user import UserCreate, UserLogin, UserResponse, Token
 from ..utils.security import verify_password, get_password_hash, create_access_token, get_current_user
+from ..utils.common import log_action, limiter
 
 router = APIRouter(prefix="/auth", tags=["认证"])
 
@@ -26,16 +27,8 @@ class PasswordChangeRequest(BaseModel):
     new_password: str
 
 
-def _log_action(db: Session, user_id: int, action: str, resource_type: str = None, resource_id: int = None, detail: str = None, ip: str = None):
-    log = AuditLog(
-        user_id=user_id, action=action, resource_type=resource_type,
-        resource_id=resource_id, detail=detail, ip_address=ip,
-    )
-    db.add(log)
-    db.commit()
-
-
 @router.post("/register", response_model=Token)
+@limiter.limit("5/minute")
 def register(user_data: UserCreate, request: Request, db: Session = Depends(get_db)):
     existing = db.query(User).filter(
         (User.username == user_data.username) | (User.email == user_data.email)
@@ -53,11 +46,12 @@ def register(user_data: UserCreate, request: Request, db: Session = Depends(get_
     db.refresh(user)
 
     token = create_access_token(data={"sub": user.username})
-    _log_action(db, user.id, "register", "user", user.id, ip=request.client.host if request.client else None)
+    log_action(db, user.id, "register", "user", user.id, ip=request.client.host if request.client else None)
     return Token(access_token=token, user=UserResponse.model_validate(user))
 
 
 @router.post("/login", response_model=Token)
+@limiter.limit("10/minute")
 def login(user_data: UserLogin, request: Request, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == user_data.username).first()
     if not user or not verify_password(user_data.password, user.hashed_password):
@@ -66,7 +60,7 @@ def login(user_data: UserLogin, request: Request, db: Session = Depends(get_db))
         raise HTTPException(status_code=403, detail="账户已被禁用")
 
     token = create_access_token(data={"sub": user.username})
-    _log_action(db, user.id, "login", "user", user.id, ip=request.client.host if request.client else None)
+    log_action(db, user.id, "login", "user", user.id, ip=request.client.host if request.client else None)
     return Token(access_token=token, user=UserResponse.model_validate(user))
 
 
@@ -84,7 +78,8 @@ def list_users(db: Session = Depends(get_db), current_user: User = Depends(get_c
 
 
 @router.post("/forgot-password")
-def forgot_password(req: PasswordResetRequest, db: Session = Depends(get_db)):
+@limiter.limit("3/minute")
+def forgot_password(req: PasswordResetRequest, request: Request, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == req.email).first()
     if not user:
         return {"message": "如果该邮箱已注册，重置链接已发送"}
@@ -94,7 +89,7 @@ def forgot_password(req: PasswordResetRequest, db: Session = Depends(get_db)):
     user.reset_token_expires = datetime.utcnow() + timedelta(hours=1)
     db.commit()
 
-    return {"message": "如果该邮箱已注册，重置链接已发送", "reset_token": reset_token}
+    return {"message": "如果该邮箱已注册，重置链接已发送"}
 
 
 @router.post("/reset-password")

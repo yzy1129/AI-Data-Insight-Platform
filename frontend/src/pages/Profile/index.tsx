@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, Form, Input, Button, Typography, App, Tabs, Avatar, Upload, Divider, Space, Modal } from 'antd';
+import { Card, Form, Input, Button, Typography, App, Tabs, Avatar, Upload, Divider } from 'antd';
 import {
   UserOutlined,
   LockOutlined,

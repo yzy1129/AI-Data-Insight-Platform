@@ -3,6 +3,7 @@ import uuid
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Request
 from sqlalchemy.orm import Session
+from sqlalchemy import func as sql_func
 from typing import Optional
 from ..database import get_db
 from ..models.user import User
@@ -12,6 +13,7 @@ from ..schemas.dataset import DatasetResponse
 from pydantic import BaseModel
 from ..utils.security import get_current_user
 from ..config import get_settings
+from ..utils.common import log_action, compute_basic_stats
 
 router = APIRouter(prefix="/data", tags=["数据管理"])
 settings = get_settings()
@@ -20,14 +22,6 @@ settings = get_settings()
 class CompareRequest(BaseModel):
     dataset_id_1: int
     dataset_id_2: int
-
-
-def _log_action(db: Session, user_id: int, action: str, resource_type: str = None, resource_id: int = None, detail: str = None, ip: str = None):
-    log = AuditLog(
-        user_id=user_id, action=action, resource_type=resource_type,
-        resource_id=resource_id, detail=detail, ip_address=ip,
-    )
-    db.add(log)
 
 
 @router.post("/upload", response_model=DatasetResponse)
@@ -78,7 +72,7 @@ async def upload_dataset(
         column_count=len(df.columns),
         owner_id=current_user.id,
         status="ready",
-        stats=_compute_basic_stats(df),
+        stats=compute_basic_stats(df),
         column_info=[{"name": col, "dtype": str(df[col].dtype)} for col in df.columns],
     )
     db.add(dataset)
@@ -104,19 +98,22 @@ async def upload_dataset(
             col_obj.max_val = str(col_data.max()) if not col_data.empty else None
         db.add(col_obj)
 
-    _log_action(db, current_user.id, "upload_dataset", "dataset", dataset.id, f"上传数据集: {dataset.name}", request.client.host if request and request.client else None)
+    log_action(db, current_user.id, "upload_dataset", "dataset", dataset.id, f"上传数据集: {dataset.name}", request.client.host if request and request.client else None)
     db.commit()
     db.refresh(dataset)
     return DatasetResponse.model_validate(dataset)
 
 
-@router.get("/datasets", response_model=list[DatasetResponse])
+@router.get("/datasets")
 def list_datasets(
+    limit: int = 50,
+    offset: int = 0,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    datasets = db.query(Dataset).filter(Dataset.owner_id == current_user.id).order_by(Dataset.created_at.desc()).all()
-    return [DatasetResponse.model_validate(d) for d in datasets]
+    total = db.query(sql_func.count(Dataset.id)).filter(Dataset.owner_id == current_user.id).scalar()
+    datasets = db.query(Dataset).filter(Dataset.owner_id == current_user.id).order_by(Dataset.created_at.desc()).offset(offset).limit(limit).all()
+    return {"total": total, "datasets": [DatasetResponse.model_validate(d) for d in datasets]}
 
 
 @router.get("/datasets/{dataset_id}", response_model=DatasetResponse)
@@ -172,7 +169,7 @@ def delete_dataset(
     if os.path.exists(dataset.file_path):
         os.remove(dataset.file_path)
 
-    _log_action(db, current_user.id, "delete_dataset", "dataset", dataset.id, f"删除数据集: {dataset.name}", request.client.host if request and request.client else None)
+    log_action(db, current_user.id, "delete_dataset", "dataset", dataset.id, f"删除数据集: {dataset.name}", request.client.host if request and request.client else None)
     db.delete(dataset)
     db.commit()
     return {"message": "删除成功"}
@@ -250,7 +247,7 @@ async def upload_new_version(
         parent_id=parent.parent_id or parent.id,
         owner_id=current_user.id,
         status="ready",
-        stats=_compute_basic_stats(df),
+        stats=compute_basic_stats(df),
         column_info=[{"name": col, "dtype": str(df[col].dtype)} for col in df.columns],
     )
     db.add(new_dataset)
@@ -268,13 +265,12 @@ async def upload_new_version(
 
 @router.post("/compare")
 def compare_datasets(
-    dataset_id_1: int,
-    dataset_id_2: int,
+    req: CompareRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    d1 = db.query(Dataset).filter(Dataset.id == dataset_id_1, Dataset.owner_id == current_user.id).first()
-    d2 = db.query(Dataset).filter(Dataset.id == dataset_id_2, Dataset.owner_id == current_user.id).first()
+    d1 = db.query(Dataset).filter(Dataset.id == req.dataset_id_1, Dataset.owner_id == current_user.id).first()
+    d2 = db.query(Dataset).filter(Dataset.id == req.dataset_id_2, Dataset.owner_id == current_user.id).first()
     if not d1 or not d2:
         raise HTTPException(status_code=404, detail="数据集不存在")
 
@@ -353,34 +349,6 @@ def sql_query(
                     r[k] = None
         return {"columns": result.columns.tolist(), "data": records, "total_rows": len(result)}
     except ImportError:
-        try:
-            local_ns = {"df": df, "pd": pd}
-            result = eval(query, {"__builtins__": {}}, local_ns)
-            if isinstance(result, pd.DataFrame):
-                records = result.head(500).to_dict(orient="records")
-                return {"columns": result.columns.tolist(), "data": records, "total_rows": len(result)}
-            else:
-                return {"result": str(result)}
-        except Exception as e:
-            raise HTTPException(status_code=400, detail=f"查询执行失败: {str(e)}")
+        raise HTTPException(status_code=400, detail="pandasql 未安装，无法执行 SQL 查询。请安装: pip install pandasql")
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"查询执行失败: {str(e)}")
-
-
-def _compute_basic_stats(df: pd.DataFrame) -> dict:
-    stats = {
-        "total_rows": len(df),
-        "total_columns": len(df.columns),
-        "numeric_columns": [],
-        "categorical_columns": [],
-        "missing_values": {},
-    }
-    for col in df.columns:
-        missing = int(df[col].isnull().sum())
-        if missing > 0:
-            stats["missing_values"][col] = missing
-        if pd.api.types.is_numeric_dtype(df[col]):
-            stats["numeric_columns"].append(col)
-        else:
-            stats["categorical_columns"].append(col)
-    return stats

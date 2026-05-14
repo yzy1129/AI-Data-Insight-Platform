@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Upload, Button, Table, Typography, App, Space, Tag, Popconfirm, Empty, Input, Form, Modal, Progress } from 'antd';
-import { InboxOutlined, DeleteOutlined, EyeOutlined, CloudUploadOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EyeOutlined, CloudUploadOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useDataStore } from '../../stores/dataStore';
 import { dataAPI } from '../../api';

@@ -67,12 +67,19 @@ def admin_list_users(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
-    users = db.query(User).all()
-    result = []
-    for u in users:
-        ds_count = db.query(sql_func.count(Dataset.id)).filter(Dataset.owner_id == u.id).scalar()
-        rp_count = db.query(sql_func.count(Report.id)).filter(Report.owner_id == u.id).scalar()
-        result.append({
+    ds_subq = db.query(Dataset.owner_id, sql_func.count(Dataset.id).label("ds_count")).group_by(Dataset.owner_id).subquery()
+    rp_subq = db.query(Report.owner_id, sql_func.count(Report.id).label("rp_count")).group_by(Report.owner_id).subquery()
+
+    users = db.query(
+        User,
+        sql_func.coalesce(ds_subq.c.ds_count, 0).label("dataset_count"),
+        sql_func.coalesce(rp_subq.c.rp_count, 0).label("report_count"),
+    ).outerjoin(ds_subq, User.id == ds_subq.c.owner_id
+    ).outerjoin(rp_subq, User.id == rp_subq.c.owner_id
+    ).all()
+
+    return [
+        {
             "id": u.id,
             "username": u.username,
             "email": u.email,
@@ -81,8 +88,9 @@ def admin_list_users(
             "dataset_count": ds_count,
             "report_count": rp_count,
             "created_at": str(u.created_at),
-        })
-    return result
+        }
+        for u, ds_count, rp_count in users
+    ]
 
 
 @router.put("/users/{user_id}/toggle-active")
@@ -175,28 +183,29 @@ def admin_list_datasets(
     current_user: User = Depends(require_admin),
 ):
     total = db.query(sql_func.count(Dataset.id)).scalar()
-    datasets = db.query(Dataset).order_by(Dataset.created_at.desc()).offset(offset).limit(limit).all()
+    results = db.query(Dataset, User.username).outerjoin(User, Dataset.owner_id == User.id).order_by(Dataset.created_at.desc()).offset(offset).limit(limit).all()
 
-    result = []
-    for ds in datasets:
-        owner = db.query(User).filter(User.id == ds.owner_id).first()
-        result.append({
-            "id": ds.id,
-            "name": ds.name,
-            "description": ds.description,
-            "file_type": ds.file_type,
-            "file_size": ds.file_size,
-            "row_count": ds.row_count,
-            "column_count": ds.column_count,
-            "version": ds.version,
-            "status": ds.status,
-            "owner_id": ds.owner_id,
-            "owner_name": owner.username if owner else None,
-            "created_at": str(ds.created_at) if ds.created_at else None,
-            "updated_at": str(ds.updated_at) if ds.updated_at else None,
-        })
-
-    return {"total": total, "datasets": result}
+    return {
+        "total": total,
+        "datasets": [
+            {
+                "id": ds.id,
+                "name": ds.name,
+                "description": ds.description,
+                "file_type": ds.file_type,
+                "file_size": ds.file_size,
+                "row_count": ds.row_count,
+                "column_count": ds.column_count,
+                "version": ds.version,
+                "status": ds.status,
+                "owner_id": ds.owner_id,
+                "owner_name": owner_name,
+                "created_at": str(ds.created_at) if ds.created_at else None,
+                "updated_at": str(ds.updated_at) if ds.updated_at else None,
+            }
+            for ds, owner_name in results
+        ],
+    }
 
 
 @router.get("/reports")
@@ -207,23 +216,24 @@ def admin_list_reports(
     current_user: User = Depends(require_admin),
 ):
     total = db.query(sql_func.count(Report.id)).scalar()
-    reports = db.query(Report).order_by(Report.created_at.desc()).offset(offset).limit(limit).all()
+    results = db.query(Report, User.username).outerjoin(User, Report.owner_id == User.id).order_by(Report.created_at.desc()).offset(offset).limit(limit).all()
 
-    result = []
-    for rp in reports:
-        owner = db.query(User).filter(User.id == rp.owner_id).first()
-        result.append({
-            "id": rp.id,
-            "title": rp.title,
-            "report_type": rp.report_type,
-            "dataset_id": rp.dataset_id,
-            "status": rp.status,
-            "owner_id": rp.owner_id,
-            "owner_name": owner.username if owner else None,
-            "created_at": str(rp.created_at) if rp.created_at else None,
-        })
-
-    return {"total": total, "reports": result}
+    return {
+        "total": total,
+        "reports": [
+            {
+                "id": rp.id,
+                "title": rp.title,
+                "report_type": rp.report_type,
+                "dataset_id": rp.dataset_id,
+                "status": rp.status,
+                "owner_id": rp.owner_id,
+                "owner_name": owner_name,
+                "created_at": str(rp.created_at) if rp.created_at else None,
+            }
+            for rp, owner_name in results
+        ],
+    }
 
 
 @router.get("/system-info")
